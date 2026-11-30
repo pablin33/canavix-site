@@ -1,0 +1,8 @@
+# backups e arquivos de trabalho (não vão para o repositório)
+raw/
+entrega/
+work/*
+!work/*.py
+!work/captura*.html
+*.zip
+sheet.jpg
