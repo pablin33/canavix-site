@@ -263,8 +263,12 @@ const CONFIG = {
   ]
 };
 
-const falta = rotulo => `<span class="falta">${rotulo} a preencher</span>`;
+/* Prévia (arquivo local ou ?previa): mostra em amarelo o que falta.
+   Site no ar: o que estiver vazio simplesmente não aparece. */
+const PREVIA = location.protocol === "file:" || location.protocol === "data:" || new URLSearchParams(location.search).has("previa");
+const falta = rotulo => PREVIA ? `<span class="falta">${rotulo} a preencher</span>` : "";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esconder = el => el && (el.style.display = "none");
 
 const zapLink = CONFIG.whatsapp
   ? `https://wa.me/${CONFIG.whatsapp.replace(/\D/g,"")}?text=${encodeURIComponent(CONFIG.mensagemPedido)}`
@@ -272,7 +276,13 @@ const zapLink = CONFIG.whatsapp
 document.querySelectorAll(".js-zap").forEach(a => {
   a.href = zapLink;
   if (CONFIG.whatsapp) { a.target = "_blank"; a.rel = "noopener"; }
+  else if (!PREVIA) esconder(a);
 });
+if (!CONFIG.whatsapp && !PREVIA) {
+  esconder(document.getElementById("como-pedir"));
+  esconder(document.querySelector(".chamada")?.closest("section"));
+  document.querySelector(".hero .lead").insertAdjacentHTML("afterend", '<p style="margin:-16px 0 28px;font-weight:600;color:var(--verde)">Pedidos pelo WhatsApp em breve.</p>');
+}
 
 const numeroBonito = n => {
   const d = n.replace(/\D/g,"").replace(/^55/,"");
@@ -284,16 +294,27 @@ const campos = {
   whatsappTexto: CONFIG.whatsapp ? `<a href="${zapLink}" target="_blank" rel="noopener">${numeroBonito(CONFIG.whatsapp)}</a>` : falta("WhatsApp"),
   instagram: CONFIG.instagram ? `<a href="https://instagram.com/${esc(CONFIG.instagram)}" target="_blank" rel="noopener">@${esc(CONFIG.instagram)}</a>` : falta("Instagram")
 };
-document.querySelectorAll("[data-campo]").forEach(el => { el.innerHTML = campos[el.dataset.campo]; });
+document.querySelectorAll("[data-campo]").forEach(el => {
+  el.innerHTML = campos[el.dataset.campo];
+  if (!el.innerHTML) esconder(el.closest(".info > div") || el);
+});
+if (!PREVIA && ![...document.querySelectorAll(".info > div")].some(d => d.style.display !== "none")) {
+  esconder(document.getElementById("onde"));
+  document.querySelectorAll('nav a[href="#onde"]').forEach(a => esconder(a.closest("li")));
+}
+if (!CONFIG.whatsapp && !PREVIA) document.querySelectorAll('nav a[href="#como-pedir"]').forEach(a => esconder(a.closest("li")));
 
-document.getElementById("lista-sabores").innerHTML = CONFIG.sabores.map(s => `
+/* Enquanto os sabores não forem confirmados, o site no ar mostra só o Tradicional. */
+const sabores = (CONFIG.confirmarSabores && !PREVIA) ? CONFIG.sabores.slice(0, 1) : CONFIG.sabores;
+if (sabores.length === 1) document.querySelector("#sabores .titulo p").textContent = "O clássico caldo de cana, em versão frozen.";
+document.getElementById("lista-sabores").innerHTML = sabores.map(s => `
   <div class="sabor">
     <div class="bolinha" style="background:${esc(s.cor)}"></div>
     <h3>${esc(s.nome)}</h3>
     <p>${esc(s.desc)}</p>
-    <div class="preco">${s.preco ? esc(s.preco) : falta("Preço")}</div>
+    ${s.preco || PREVIA ? `<div class="preco">${s.preco ? esc(s.preco) : falta("Preço")}</div>` : ""}
   </div>`).join("");
-if (CONFIG.confirmarSabores) {
+if (CONFIG.confirmarSabores && PREVIA) {
   document.getElementById("aviso-sabores").innerHTML = falta("Confirmar lista de sabores —");
 }
 document.getElementById("ano").textContent = new Date().getFullYear();
