@@ -504,6 +504,8 @@ p { margin: 0; }
     box-shadow: var(--sombra); transform: translateY(140%); transition: transform .5s var(--ease);
   }
   .barra-mobile.is-on { transform: none; }
+  /* Plano grátis do Netlify mostra um selo no canto inferior: sobe a barra para não cobrir o botão */
+  .tem-selo .barra-mobile { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px); }
   .barra-mobile a { flex: 1; min-height: 48px; display: grid; place-items: center; border-radius: 999px; color: #fff; text-decoration: none; font-weight: 700; }
   .barra-mobile__cta { background: var(--lima); color: var(--marinho) !important; }
 }

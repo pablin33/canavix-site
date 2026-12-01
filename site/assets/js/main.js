@@ -416,6 +416,8 @@ function animaPagina(m) {
   aplicaContatos();
   ligaTopo();
   divideTitulos();
+  // Selo "Powered by Netlify" (plano grátis): a barra do celular sobe para não ficar embaixo dele
+  if (document.querySelector('script[src*="/.netlify/scripts/hud"]')) document.documentElement.classList.add("tem-selo");
   // Conteúdo primeiro: nada espera o CDN de animação.
   montaCardapio();
   montaBastidores();
