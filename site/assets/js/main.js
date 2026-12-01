@@ -336,24 +336,55 @@ async function iniciaMotion() {
   }
 }
 
-function animaPagina(m) {
-  const { animate, inView, scroll, stagger } = m;
-  const ease = [.2, .8, .2, 1];
+/* Revelação ao rolar: CSS + IntersectionObserver, sem depender do CDN.
+   Três garantias para nada ficar em branco: observer com limiar 0, conferência
+   a cada rolagem e, por fim, um tempo-limite que mostra tudo. */
+function iniciaRevelacao() {
+  if (reduz || /[?&]semanimacao/.test(location.search) || !("IntersectionObserver" in window)) return;
+  const alvos = $$("[data-reveal], [data-reveal-visual], [data-stagger], [data-split]");
+  if (!alvos.length) return;
 
-  $$("[data-split]").forEach((t) => {
-    inView(t, () => { animate($$(".w > span", t), { y: ["105%", "0%"] }, { duration: .8, delay: stagger(.045), easing: ease }); }, { amount: .3 });
+  alvos.forEach((el) => {
+    if (el.hasAttribute("data-stagger")) {
+      [...el.children].forEach((c, i) => c.style.setProperty("--atraso", Math.min(i * 70, 560) + "ms"));
+    }
+    if (el.hasAttribute("data-split")) $$(".w > span", el).forEach((s, i) => s.style.setProperty("--i", i));
   });
-  $$("[data-reveal]").forEach((el) => {
-    inView(el, () => { animate(el, { opacity: [0, 1], y: [24, 0] }, { duration: .7, delay: .15, easing: ease }); }, { amount: .2 });
-  });
-  const observaVisuais = () => $$("[data-reveal-visual]").forEach((el) => {
-    if (el.dataset.ok) return; el.dataset.ok = 1;
-    inView(el, () => { animate(el, { opacity: [0, 1], y: [50, 0], scale: [.96, 1] }, { duration: .9, easing: ease }); }, { amount: .15 });
-  });
-  observaVisuais();
-  $$("[data-stagger]").forEach((g) => {
-    inView(g, () => { animate(g.children, { opacity: [0, 1], y: [36, 0] }, { duration: .7, delay: stagger(.07), easing: ease }); }, { amount: .15 });
-  });
+
+  const pendentes = new Set(alvos);
+  const mostra = (el) => {
+    if (!pendentes.delete(el)) return;
+    el.classList.add("is-in");
+    io.unobserve(el);
+    // Depois da entrada, devolve o elemento ao estado natural (hover etc.)
+    setTimeout(() => {
+      ["data-reveal", "data-reveal-visual", "data-stagger"].forEach((a) => el.removeAttribute(a));
+      $$(":scope > *", el).forEach((c) => c.style.removeProperty("--atraso"));
+    }, 1600);
+  };
+  const io = new IntersectionObserver((ents) => {
+    ents.forEach((e) => { if (e.isIntersecting) mostra(e.target); });
+  }, { threshold: 0, rootMargin: "0px 0px -6% 0px" });
+
+  document.documentElement.classList.add("js-reveal");
+  alvos.forEach((el) => io.observe(el));
+
+  const confere = () => {
+    const h = innerHeight;
+    pendentes.forEach((el) => { if (el.getBoundingClientRect().top < h * .96) mostra(el); });
+    if (!pendentes.size) removeEventListener("scroll", aoRolar);
+  };
+  let agendado = false;
+  const aoRolar = () => { if (!agendado) { agendado = true; requestAnimationFrame(() => { agendado = false; confere(); }); } };
+  addEventListener("scroll", aoRolar, { passive: true });
+  addEventListener("resize", aoRolar, { passive: true });
+  requestAnimationFrame(confere);
+  // Rede de segurança final: em 8 s, tudo aparece de qualquer jeito.
+  setTimeout(() => [...pendentes].forEach(mostra), 8000);
+}
+
+function animaPagina(m) {
+  const { animate, scroll } = m;
 
   // Parallax moderado das frutas e do visual do hero
   const hero = $(".hero");
@@ -385,12 +416,14 @@ function animaPagina(m) {
   aplicaContatos();
   ligaTopo();
   divideTitulos();
-  const m = await iniciaMotion();
-  if (m) document.documentElement.classList.add("js-motion");
+  // Conteúdo primeiro: nada espera o CDN de animação.
   montaCardapio();
   montaBastidores();
   montaExperiencia();
   montaDepoimentos();
   montaInstagram();
-  if (m) animaPagina(m);
+  iniciaRevelacao();
+  // Motion fica só com os efeitos extras (parallax e copos "respirando").
+  const m = await iniciaMotion();
+  if (m) { document.documentElement.classList.add("js-motion"); animaPagina(m); }
 })();
